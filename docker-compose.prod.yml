@@ -1,0 +1,83 @@
+# Production Docker Compose для деплоя с Docker Hub
+# Использует готовые образы вместо локальной сборки
+
+services:
+  # Backend сервис - FastAPI приложение
+  backend:
+    # Образ из Docker Hub - измените elena1204 на ваш Docker Hub username
+    image: elena1204/backend:latest
+    
+    # Имя контейнера для удобства управления
+    container_name: advertising_backend
+    
+    # Перезапуск при сбоях
+    restart: unless-stopped
+    
+    # Порты: хост:контейнер
+    # Измените 8010 на нужный вам порт хоста
+    ports:
+      - "8010:8010"
+    
+    # Переменные окружения
+    environment:
+      # Настройки для production
+      - PYTHONUNBUFFERED=1
+      - WATCHFILES_FORCE_POLLING=false
+    
+    # Подключение к сети
+    networks:
+      - app-network
+    
+    # Проверка здоровья контейнера
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8010/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Frontend сервис - React приложение
+  frontend:
+    # Образ из Docker Hub - измените elena1204 на ваш Docker Hub username  
+    image: elena1204/frontend:latest
+    
+    # Имя контейнера для удобства управления
+    container_name: advertising_frontend
+    
+    # Перезапуск при сбоях
+    restart: unless-stopped
+    
+    # Порты: хост:контейнер
+    # Измените 5173 на нужный вам порт хоста
+    ports:
+      - "5173:5173"
+    
+    # Переменные окружения
+    environment:
+      # API URL для связи с backend - измените на ваш домен в production
+      - VITE_API_BASE=http://backend:8010/llm
+    
+    # Зависимости - frontend запускается после backend
+    depends_on:
+      backend:
+        condition: service_healthy
+    
+    # Подключение к сети
+    networks:
+      - app-network
+    
+    # Проверка здоровья контейнера
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5173"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# Создание bridge сети для связи между контейнерами
+networks:
+  app-network:
+    # Тип сети - bridge (по умолчанию)
+    driver: bridge
+    # Имя сети - измените при необходимости
+    name: advertising_network
